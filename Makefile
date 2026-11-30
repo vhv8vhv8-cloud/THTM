@@ -5,7 +5,7 @@ include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = THTMTranslate
 
-THTMTranslate_FILES = Tweak.x
+THTMTranslate_FILES = Tweak.xm
 THTMTranslate_FRAMEWORKS = UIKit Foundation
 THTMTranslate_CFLAGS = -fobjc-arc
 THTMTranslate_LIBRARIES = substrate
