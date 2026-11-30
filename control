@@ -2,7 +2,7 @@ Package: com.thtm.translate
 Name: THTMTranslate
 Version: 1.0.0
 Architecture: iphoneos-arm
-Description: Dịch văn bản tự động bằng Google Translate.
+Description: Dịch văn bản tự động.
 Maintainer: THTM
 Author: THTM
 Section: Tweaks
