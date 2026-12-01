@@ -55,12 +55,15 @@ static void THTMTranslateText(NSString *source, void (^completion)(NSString *)) 
     }
 
     NSString *encodedSource = [source stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLQueryAllowedCharacterSet];
+    if (!encodedSource) {
+        completion(nil);
+        return;
+    }
+
     NSString *urlString = [NSString stringWithFormat:@"https://translation.googleapis.com/language/translate/v2?q=%@&target=%@&format=text&key=%@",
                            encodedSource, gTargetLanguage, gAPIKey];
     NSURL *url = [NSURL URLWithString:urlString];
-    
     if (!url) {
-        THTMLog(@"URL không hợp lệ!");
         completion(nil);
         return;
     }
@@ -72,7 +75,7 @@ static void THTMTranslateText(NSString *source, void (^completion)(NSString *)) 
         NSString *translated = nil;
         NSHTTPURLResponse *httpResp = (NSHTTPURLResponse *)response;
         
-        if (error || httpResp.statusCode != 200 || !data.length) {
+        if (error || !httpResp || httpResp.statusCode != 200 || !data.length) {
             dispatch_async(dispatch_get_main_queue(), ^{ completion(nil); });
             return;
         }
@@ -104,7 +107,6 @@ static void THTMTranslateText(NSString *source, void (^completion)(NSString *)) 
 static void THTMScanView(UIView *view) {
     if (!view || view.tag == THTMButtonTag) return;
     
-    // 1. Quét UILabel
     if ([view isKindOfClass:UILabel.class]) {
         UILabel *label = (UILabel *)view;
         NSString *source = label.text;
@@ -121,7 +123,6 @@ static void THTMScanView(UIView *view) {
             }
         }
     }
-    // 2. Quét UIButton
     else if ([view isKindOfClass:UIButton.class]) {
         UIButton *button = (UIButton *)view;
         UIControlState states[] = { UIControlStateNormal, UIControlStateHighlighted, UIControlStateSelected };
@@ -138,7 +139,6 @@ static void THTMScanView(UIView *view) {
             }
         }
     }
-    // 3. Quét UITextField (Đã sửa để dịch cả text bên trong thay vì chỉ dịch placeholder)
     else if ([view isKindOfClass:UITextField.class]) {
         UITextField *field = (UITextField *)view;
         NSString *source = field.text.length > 0 ? field.text : field.placeholder;
@@ -155,7 +155,6 @@ static void THTMScanView(UIView *view) {
             });
         }
     }
-    // 4. Quét UITextView
     else if ([view isKindOfClass:UITextView.class]) {
         UITextView *tv = (UITextView *)view;
         if (!tv.isEditable && THTMIsValidText(tv.text)) {
@@ -168,7 +167,6 @@ static void THTMScanView(UIView *view) {
         }
     }
     
-    // Đệ quy quét các view con
     for (UIView *child in [view.subviews copy]) {
         THTMScanView(child);
     }
@@ -186,7 +184,7 @@ static void THTMScanView(UIView *view) {
     if (!window) return;
     if (!gAPIKey.length) {
         [sender setTitle:@"API?" forState:UIControlStateNormal];
-        THTMLog(@"⚠️ Thiếu GoogleAPIKey trong tệp com.thtm.tweak.plist");
+        THTMLog(@"⚠️ Thiếu GoogleAPIKey trong tệp cấu hình.");
         return;
     }
     [sender setTitle:@"..." forState:UIControlStateNormal];
