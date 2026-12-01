@@ -1,33 +1,18 @@
-name: Build Theos Tweak
-
-on:
-  push:
-    branches: [ "main" ]
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: macos-latest
-
-    steps:
-    - name: Checkout Code
-      uses: actions/checkout@v4
-
-    - name: Setup Theos
+    - name: Inject Google API Key into Preferences
       run: |
-        sudo mkdir -p /opt/theos
-        sudo chown -R $USER:$GROUP /opt/theos
-        git clone --recursive https://github.com/theos/theos.git /opt/theos
-        git clone https://github.com/theos/sdks.git /opt/theos/sdks
-        echo "THEOS=/opt/theos" >> $GITHUB_ENV
-        echo "/opt/theos/bin" >> $GITHUB_PATH
-
-    - name: Build Package
-      run: |
-        make package VERBOSE=1
-
-    - name: Upload Artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: com.thtm.tweak_deb
-        path: packages/*.deb
+        mkdir -p layout/var/mobile/Library/Preferences
+        cat <<EOF > layout/var/mobile/Library/Preferences/com.thtm.tweak.plist
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+            <key>Enabled</key>
+            <true/>
+            <key>GoogleAPIKey</key>
+            <string>${{ secrets.GOOGLE_API_KEY }}</string>
+            <key>TargetLanguage</key>
+            <string>vi</string>
+        </dict>
+        </plist>
+        EOF
+      shell: bash
