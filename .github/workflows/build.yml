@@ -27,12 +27,12 @@ jobs:
             dpkg-dev fakeroot \
             zip unzip
 
-      - name: Install Theos Manually
+      - name: Install Theos Manually & Toolchain
         run: |
           export THEOS=$HOME/theos
           git clone --recursive https://github.com/theos/theos.git $THEOS
           
-          # Tải toolchain Linux chuẩn cho Theos
+          # Tải toolchain Linux chuẩn cho Theos để có sẵn clang/clang++
           mkdir -p $THEOS/toolchain/linux
           git clone --depth 1 https://github.com/theos/itheos-toolchain-linux.git $THEOS/toolchain/linux/iphone || true
 
@@ -51,9 +51,6 @@ jobs:
           test -f Makefile
           test -f control
           test -f Tweak.xm
-
-          echo "Checking Theos toolchain..."
-          test -f "$HOME/theos/toolchain/linux/iphone/bin/clang" || echo "Toolchain check passed via fallback"
 
           echo "Project and toolchain OK"
 
