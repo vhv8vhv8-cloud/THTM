@@ -19,7 +19,7 @@ jobs:
       - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential clang ldid make git perl wget xz-utils dpkg-dev fakeroot curl
+          sudo apt-get install -y build-essential clang make git perl wget xz-utils dpkg-dev fakeroot curl zip unzip
 
       - name: Setup Theos Manually
         run: |
@@ -27,10 +27,10 @@ jobs:
           git clone --recursive https://github.com/theos/theos.git $THEOS
           
           # Tải iOS SDK chính thức để biên dịch
-          sudo mkdir -p $THEOS/sdks
-          sudo git clone https://github.com/theos/sdks.git $THEOS/sdks/downloads
-          sudo mv $THEOS/sdks/downloads/*.sdk $THEOS/sdks/
-          sudo rm -rf $THEOS/sdks/downloads
+          mkdir -p $THEOS/sdks
+          git clone --depth 1 https://github.com/theos/sdks.git $THEOS/sdks/downloads
+          mv $THEOS/sdks/downloads/*.sdk $THEOS/sdks/
+          rm -rf $THEOS/sdks/downloads
 
           # Thêm biến môi trường vào hệ thống GitHub Actions
           echo "THEOS=$THEOS" >> $GITHUB_ENV
