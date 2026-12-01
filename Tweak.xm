@@ -12,10 +12,8 @@ static NSInteger const THTMButtonTag = 0x5448544D;
 
 static char THTMLabelSourceKey;
 static char THTMLabelTranslatedKey;
-
 static char THTMFieldSourceKey;
 static char THTMFieldTranslatedKey;
-
 static char THTMTextViewSourceKey;
 static char THTMTextViewTranslatedKey;
 
@@ -23,15 +21,13 @@ static char THTMButtonSourceKeys[3];
 static char THTMButtonTranslatedKeys[3];
 
 static BOOL gEnabled = YES;
-
 static NSString *gAPIKey = nil;
 static NSString *gTargetLanguage = @"vi";
 
 static NSCache<NSString *, NSString *> *gCache = nil;
 static NSURLSession *gSession = nil;
 
-#define THTMLog(fmt, ...) \
-NSLog(@"[THTM] " fmt, ##__VA_ARGS__)
+#define THTMLog(fmt, ...) NSLog(@"[THTM] " fmt, ##__VA_ARGS__)
 
 #pragma mark - Preferences
 
@@ -47,14 +43,13 @@ static void THTMLoadPreferences(void) {
 
     id enabled = prefs[@"Enabled"];
 
-    if (enabled) {
+    if ([enabled respondsToSelector:@selector(boolValue)]) {
         gEnabled = [enabled boolValue];
     }
 
     id key = prefs[@"GoogleAPIKey"];
 
     if ([key isKindOfClass:NSString.class]) {
-
         gAPIKey = [[key
             stringByTrimmingCharactersInSet:
             NSCharacterSet.whitespaceAndNewlineCharacterSet] copy];
@@ -62,10 +57,13 @@ static void THTMLoadPreferences(void) {
 
     id language = prefs[@"TargetLanguage"];
 
-    if ([language isKindOfClass:NSString.class] &&
-        language.length > 0) {
+    // FIX: Check NSString before accessing length.
+    if ([language isKindOfClass:NSString.class]) {
+        NSString *languageString = (NSString *)language;
 
-        gTargetLanguage = [language copy];
+        if (languageString.length > 0) {
+            gTargetLanguage = [languageString copy];
+        }
     }
 
     THTMLog(@"Preferences loaded.");
@@ -95,8 +93,7 @@ static BOOL THTMIsValidText(NSString *text) {
 static NSString *THTMCacheKey(NSString *source) {
 
     return [NSString stringWithFormat:@"%@\n%@",
-            gTargetLanguage ?: @"vi",
-            source];
+            gTargetLanguage ?: @"vi", source];
 }
 
 #pragma mark - Google Translation API
@@ -106,20 +103,14 @@ static void THTMTranslateText(
     void (^completion)(NSString *)
 ) {
 
-    if (!completion) {
-        return;
-    }
+    if (!completion) return;
 
-    if (!gEnabled ||
-        !gAPIKey.length ||
-        !THTMIsValidText(source)) {
-
+    if (!gEnabled || !gAPIKey.length || !THTMIsValidText(source)) {
         completion(nil);
         return;
     }
 
     NSString *cacheKey = THTMCacheKey(source);
-
     NSString *cached = [gCache objectForKey:cacheKey];
 
     if (cached.length) {
@@ -132,8 +123,7 @@ static void THTMTranslateText(
      @"https://translation.googleapis.com/language/translate/v2"];
 
     components.queryItems = @[
-        [NSURLQueryItem queryItemWithName:@"key"
-                                    value:gAPIKey]
+        [NSURLQueryItem queryItemWithName:@"key" value:gAPIKey]
     ];
 
     NSURL *url = components.URL;
@@ -164,7 +154,7 @@ static void THTMTranslateText(
                                       error:&jsonError];
 
     if (!request.HTTPBody || jsonError) {
-        THTMLog(@"JSON serialization failed: %@", jsonError);
+        THTMLog(@"JSON error: %@", jsonError);
         completion(nil);
         return;
     }
@@ -172,20 +162,17 @@ static void THTMTranslateText(
     [request setValue:@"application/json"
    forHTTPHeaderField:@"Content-Type"];
 
-    // FIX 1: Correct Objective-C message-send brackets.
     [[gSession dataTaskWithRequest:request
                  completionHandler:^(NSData *data,
                                      NSURLResponse *response,
                                      NSError *error) {
 
         if (error || !data.length) {
-
             THTMLog(@"Network error: %@", error);
 
             dispatch_async(dispatch_get_main_queue(), ^{
                 completion(nil);
             });
-
             return;
         }
 
@@ -193,14 +180,12 @@ static void THTMTranslateText(
         (NSHTTPURLResponse *)response;
 
         if (httpResponse.statusCode != 200) {
-
             THTMLog(@"Google API HTTP error: %ld",
                     (long)httpResponse.statusCode);
 
             dispatch_async(dispatch_get_main_queue(), ^{
                 completion(nil);
             });
-
             return;
         }
 
@@ -227,14 +212,9 @@ static void THTMTranslateText(
         dispatch_async(dispatch_get_main_queue(), ^{
 
             if (translated.length > 0) {
-
-                [gCache setObject:translated
-                           forKey:cacheKey];
-
+                [gCache setObject:translated forKey:cacheKey];
                 completion(translated);
-
             } else {
-
                 completion(nil);
             }
         });
@@ -244,8 +224,6 @@ static void THTMTranslateText(
 
 #pragma mark - Translation State
 
-// FIX 2: Associated-object keys must be const void *.
-
 static BOOL THTMShouldTranslate(
     UIView *view,
     NSString *current,
@@ -253,29 +231,20 @@ static BOOL THTMShouldTranslate(
     const void *sourceKey
 ) {
 
-    if (!view || !THTMIsValidText(current)) {
-        return NO;
-    }
+    if (!view || !THTMIsValidText(current)) return NO;
 
     NSString *previousTranslated =
     objc_getAssociatedObject(view, translatedKey);
 
-    if ([previousTranslated isEqualToString:current]) {
-        return NO;
-    }
+    if ([previousTranslated isEqualToString:current]) return NO;
 
     NSString *previousSource =
     objc_getAssociatedObject(view, sourceKey);
 
-    if ([previousSource isEqualToString:current]) {
-        return NO;
-    }
+    if ([previousSource isEqualToString:current]) return NO;
 
     objc_setAssociatedObject(
-        view,
-        sourceKey,
-        current,
-        OBJC_ASSOCIATION_COPY_NONATOMIC
+        view, sourceKey, current, OBJC_ASSOCIATION_COPY_NONATOMIC
     );
 
     return YES;
@@ -287,9 +256,7 @@ static void THTMMarkTranslated(
     const void *translatedKey
 ) {
 
-    if (!view || !translated.length) {
-        return;
-    }
+    if (!view || !translated.length) return;
 
     objc_setAssociatedObject(
         view,
@@ -306,13 +273,10 @@ static void THTMTranslateLabel(UILabel *label) {
     NSString *source = label.text;
 
     if (!THTMShouldTranslate(
-        label,
-        source,
+        label, source,
         &THTMLabelTranslatedKey,
         &THTMLabelSourceKey
-    )) {
-        return;
-    }
+    )) return;
 
     __weak UILabel *weakLabel = label;
 
@@ -320,19 +284,13 @@ static void THTMTranslateLabel(UILabel *label) {
 
         UILabel *strongLabel = weakLabel;
 
-        if (!strongLabel || !translated.length) {
-            return;
-        }
-
-        if (![strongLabel.text isEqualToString:source]) {
-            return;
-        }
+        if (!strongLabel || !translated.length) return;
+        if (![strongLabel.text isEqualToString:source]) return;
 
         strongLabel.text = translated;
 
         THTMMarkTranslated(
-            strongLabel,
-            translated,
+            strongLabel, translated,
             &THTMLabelTranslatedKey
         );
     });
@@ -351,20 +309,14 @@ static void THTMTranslateButton(UIButton *button) {
     for (NSInteger i = 0; i < 3; i++) {
 
         UIControlState state = states[i];
-
         NSString *source = [button titleForState:state];
 
         const void *sourceKey = &THTMButtonSourceKeys[i];
         const void *translatedKey = &THTMButtonTranslatedKeys[i];
 
         if (!THTMShouldTranslate(
-            button,
-            source,
-            translatedKey,
-            sourceKey
-        )) {
-            continue;
-        }
+            button, source, translatedKey, sourceKey
+        )) continue;
 
         __weak UIButton *weakButton = button;
 
@@ -372,22 +324,15 @@ static void THTMTranslateButton(UIButton *button) {
 
             UIButton *strongButton = weakButton;
 
-            if (!strongButton || !translated.length) {
-                return;
-            }
+            if (!strongButton || !translated.length) return;
 
             if (![[strongButton titleForState:state]
-                  isEqualToString:source]) {
-                return;
-            }
+                  isEqualToString:source]) return;
 
-            [strongButton setTitle:translated
-                          forState:state];
+            [strongButton setTitle:translated forState:state];
 
             THTMMarkTranslated(
-                strongButton,
-                translated,
-                translatedKey
+                strongButton, translated, translatedKey
             );
         });
     }
@@ -400,17 +345,13 @@ static void THTMTranslateField(UITextField *field) {
     BOOL isPlaceholder = field.text.length == 0;
 
     NSString *source = isPlaceholder
-        ? field.placeholder
-        : field.text;
+        ? field.placeholder : field.text;
 
     if (!THTMShouldTranslate(
-        field,
-        source,
+        field, source,
         &THTMFieldTranslatedKey,
         &THTMFieldSourceKey
-    )) {
-        return;
-    }
+    )) return;
 
     __weak UITextField *weakField = field;
 
@@ -418,17 +359,12 @@ static void THTMTranslateField(UITextField *field) {
 
         UITextField *strongField = weakField;
 
-        if (!strongField || !translated.length) {
-            return;
-        }
+        if (!strongField || !translated.length) return;
 
         NSString *current = isPlaceholder
-            ? strongField.placeholder
-            : strongField.text;
+            ? strongField.placeholder : strongField.text;
 
-        if (![current isEqualToString:source]) {
-            return;
-        }
+        if (![current isEqualToString:source]) return;
 
         if (isPlaceholder) {
             strongField.placeholder = translated;
@@ -437,8 +373,7 @@ static void THTMTranslateField(UITextField *field) {
         }
 
         THTMMarkTranslated(
-            strongField,
-            translated,
+            strongField, translated,
             &THTMFieldTranslatedKey
         );
     });
@@ -448,20 +383,15 @@ static void THTMTranslateField(UITextField *field) {
 
 static void THTMTranslateTextView(UITextView *textView) {
 
-    if (textView.isEditable) {
-        return;
-    }
+    if (textView.isEditable) return;
 
     NSString *source = textView.text;
 
     if (!THTMShouldTranslate(
-        textView,
-        source,
+        textView, source,
         &THTMTextViewTranslatedKey,
         &THTMTextViewSourceKey
-    )) {
-        return;
-    }
+    )) return;
 
     __weak UITextView *weakTextView = textView;
 
@@ -469,19 +399,13 @@ static void THTMTranslateTextView(UITextView *textView) {
 
         UITextView *strongTextView = weakTextView;
 
-        if (!strongTextView || !translated.length) {
-            return;
-        }
-
-        if (![strongTextView.text isEqualToString:source]) {
-            return;
-        }
+        if (!strongTextView || !translated.length) return;
+        if (![strongTextView.text isEqualToString:source]) return;
 
         strongTextView.text = translated;
 
         THTMMarkTranslated(
-            strongTextView,
-            translated,
+            strongTextView, translated,
             &THTMTextViewTranslatedKey
         );
     });
@@ -491,24 +415,18 @@ static void THTMTranslateTextView(UITextView *textView) {
 
 static void THTMScanView(UIView *view) {
 
-    if (!view || view.tag == THTMButtonTag) {
-        return;
-    }
+    if (!view || view.tag == THTMButtonTag) return;
 
     if ([view isKindOfClass:UILabel.class]) {
-
         THTMTranslateLabel((UILabel *)view);
-
-    } else if ([view isKindOfClass:UIButton.class]) {
-
+    }
+    else if ([view isKindOfClass:UIButton.class]) {
         THTMTranslateButton((UIButton *)view);
-
-    } else if ([view isKindOfClass:UITextField.class]) {
-
+    }
+    else if ([view isKindOfClass:UITextField.class]) {
         THTMTranslateField((UITextField *)view);
-
-    } else if ([view isKindOfClass:UITextView.class]) {
-
+    }
+    else if ([view isKindOfClass:UITextView.class]) {
         THTMTranslateTextView((UITextView *)view);
     }
 
@@ -517,55 +435,38 @@ static void THTMScanView(UIView *view) {
     }
 }
 
-#pragma mark - Floating Button Controller
+#pragma mark - Floating Button
 
 @interface THTMController : NSObject
-
 + (void)tap:(UIButton *)sender;
-
 + (void)pan:(UIPanGestureRecognizer *)pan;
-
 @end
 
 @implementation THTMController
 
 + (void)tap:(UIButton *)sender {
 
-    if (!gEnabled) {
-        return;
-    }
+    if (!gEnabled) return;
 
     UIWindow *window = sender.window;
-
-    if (!window) {
-        return;
-    }
+    if (!window) return;
 
     if (!gAPIKey.length) {
-
-        [sender setTitle:@"API?"
-                forState:UIControlStateNormal];
-
+        [sender setTitle:@"API?" forState:UIControlStateNormal];
         THTMLog(@"Missing Google API Key.");
-
         return;
     }
 
-    [sender setTitle:@"..."
-            forState:UIControlStateNormal];
+    [sender setTitle:@"..." forState:UIControlStateNormal];
 
     THTMScanView(window);
 
     dispatch_after(
-        dispatch_time(DISPATCH_TIME_NOW,
-                      (int64_t)(1.2 * NSEC_PER_SEC)),
-        dispatch_get_main_queue(),
-        ^{
+        dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)),
+        dispatch_get_main_queue(), ^{
 
             if (sender.window) {
-
-                [sender setTitle:@"THTM"
-                        forState:UIControlStateNormal];
+                [sender setTitle:@"THTM" forState:UIControlStateNormal];
             }
         }
     );
@@ -574,12 +475,9 @@ static void THTMScanView(UIView *view) {
 + (void)pan:(UIPanGestureRecognizer *)pan {
 
     UIView *button = pan.view;
-
     UIView *parent = button.superview;
 
-    if (!button || !parent) {
-        return;
-    }
+    if (!button || !parent) return;
 
     CGPoint delta = [pan translationInView:parent];
 
@@ -596,8 +494,7 @@ static void THTMScanView(UIView *view) {
         CGFloat width = parent.bounds.size.width;
 
         CGFloat x = button.center.x < width / 2
-            ? 30
-            : width - 30;
+            ? 30 : width - 30;
 
         CGFloat y = MIN(
             MAX(button.center.y, 60),
@@ -605,58 +502,39 @@ static void THTMScanView(UIView *view) {
         );
 
         [UIView animateWithDuration:0.2 animations:^{
-
             button.center = CGPointMake(x, y);
-
         }];
     }
 }
 
 @end
 
-#pragma mark - Floating Button Installation
+#pragma mark - Install Button
 
 static void THTMInstallButton(UIWindow *window) {
 
-    if (!window || window.hidden) {
-        return;
-    }
-
-    if ([window viewWithTag:THTMButtonTag]) {
-        return;
-    }
+    if (!window || window.hidden) return;
+    if ([window viewWithTag:THTMButtonTag]) return;
 
     UIButton *button =
     [UIButton buttonWithType:UIButtonTypeCustom];
 
     button.tag = THTMButtonTag;
-
     button.frame = CGRectMake(20, 150, 52, 52);
 
-    [button setTitle:@"THTM"
-            forState:UIControlStateNormal];
-
+    [button setTitle:@"THTM" forState:UIControlStateNormal];
     [button setTitleColor:UIColor.whiteColor
                  forState:UIControlStateNormal];
 
-    button.titleLabel.font =
-    [UIFont boldSystemFontOfSize:13];
+    button.titleLabel.font = [UIFont boldSystemFontOfSize:13];
 
     button.backgroundColor =
-    [UIColor colorWithRed:0.12
-                    green:0.50
-                     blue:0.95
-                    alpha:0.95];
+    [UIColor colorWithRed:0.12 green:0.50 blue:0.95 alpha:0.95];
 
     button.layer.cornerRadius = 26;
-
-    button.layer.shadowColor =
-    UIColor.blackColor.CGColor;
-
+    button.layer.shadowColor = UIColor.blackColor.CGColor;
     button.layer.shadowOffset = CGSizeMake(0, 2);
-
     button.layer.shadowOpacity = 0.3;
-
     button.layer.shadowRadius = 4;
 
     [button addTarget:THTMController.class
@@ -671,7 +549,6 @@ static void THTMInstallButton(UIWindow *window) {
     [button addGestureRecognizer:pan];
 
     [window addSubview:button];
-
     [window bringSubviewToFront:button];
 }
 
@@ -684,9 +561,7 @@ static void THTMInstallButton(UIWindow *window) {
     %orig;
 
     dispatch_async(dispatch_get_main_queue(), ^{
-
         THTMInstallButton(self);
-
     });
 }
 
@@ -699,9 +574,7 @@ static void THTMInstallButton(UIWindow *window) {
     @autoreleasepool {
 
         gCache = [NSCache new];
-
         gCache.countLimit = 1000;
-
         gCache.totalCostLimit = 4 * 1024 * 1024;
 
         NSURLSessionConfiguration *config =
