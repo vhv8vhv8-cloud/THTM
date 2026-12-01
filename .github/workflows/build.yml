@@ -10,17 +10,14 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Theos
-        uses: Cykey/setup-theos@v2
-        with:
-          # Tự động tải sẵn iOS SDK mới nhất và toolchain chuẩn
-          sdk-version: '14.5'
+        uses: theos/action@v1
 
       - name: Build Tweak (.deb & .dylib)
         run: |
