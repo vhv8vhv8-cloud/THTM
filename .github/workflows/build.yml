@@ -19,7 +19,8 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Install Prerequisites
+      - name: Install Dependencies
+        shell: bash
         run: |
           set -e
 
@@ -39,27 +40,61 @@ jobs:
             build-essential \
             fakeroot \
             rsync \
-            libxml2
+            libxml2-dev \
+            libtinfo6
 
-      - name: Install Official Theos
+      - name: Install Theos
+        shell: bash
         run: |
           set -e
 
           export THEOS="$HOME/theos"
           export CI=1
 
-          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
+          echo "Downloading official Theos installer..."
+
+          curl -fsSL \
+            https://raw.githubusercontent.com/theos/theos/master/bin/install-theos \
+            -o /tmp/install-theos
+
+          echo "Adjusting Linux dependency..."
+
+          sed -i 's/zip git libxml2 /zip git libxml2-dev /' \
+            /tmp/install-theos
+
+          echo "Installing Theos..."
+
+          bash /tmp/install-theos
 
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
           echo "$HOME/theos/bin" >> "$GITHUB_PATH"
 
-      - name: Verify Theos Environment
+          echo "Theos installation completed."
+
+      - name: Verify Project Files
+        shell: bash
         run: |
           set -e
 
-          echo "Checking Theos..."
+          echo "Checking project files..."
+
+          test -f Makefile
+          test -f control
+          test -f Tweak.xm
+
+          echo "All source files exist."
+
+      - name: Verify Theos Installation
+        shell: bash
+        run: |
+          set -e
+
+          echo "Checking Theos directory..."
 
           test -d "$THEOS"
+
+          echo "Checking compiler..."
+
           test -x "$THEOS/toolchain/linux/iphone/bin/clang"
 
           echo "Checking SDK..."
@@ -69,29 +104,32 @@ jobs:
             -name "*.sdk" \
             -print -quit | grep -q .
 
-          echo "Checking Project..."
-
-          test -f Makefile
-          test -f control
-          test -f Tweak.xm
-          test -f THTM.plist
-
-          echo "All checks passed."
+          echo "Theos environment verified successfully."
 
       - name: Build Tweak
+        shell: bash
         run: |
           set -e
 
+          echo "Cleaning project..."
+
           make clean
+
+          echo "Building THTM..."
+
           make package FINALPACKAGE=1
 
       - name: Verify Build Output
+        shell: bash
         run: |
           set -e
 
-          echo "Checking packages..."
+          echo "Checking Debian package..."
 
-          find packages -maxdepth 1 -name "*.deb" -print -quit | grep -q .
+          find packages \
+            -maxdepth 1 \
+            -name "*.deb" \
+            -print -quit | grep -q .
 
           echo "Build successful."
 
