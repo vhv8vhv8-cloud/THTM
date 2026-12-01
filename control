@@ -1,0 +1,9 @@
+Package: com.thtm.tweak
+Name: THTM
+Depends: mobilesubstrate
+Version: 1.0.1
+Architecture: iphoneos-arm
+Description: THTM - UIKit interface translation tweak.
+Maintainer: Developer
+Author: Developer
+Section: Tweaks
