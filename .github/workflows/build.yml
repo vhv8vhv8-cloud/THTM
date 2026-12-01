@@ -19,7 +19,7 @@ jobs:
       - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang ldid make git perl wgetxz-utils dpkg-dev
+          sudo apt-get install -y build-essential clang ldid make git perl wget xz-utils dpkg-dev fakeroot curl
 
       - name: Setup Theos Manually
         run: |
