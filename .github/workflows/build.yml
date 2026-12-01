@@ -2,15 +2,15 @@ name: Build Theos Tweak
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+    branches: [main]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -19,25 +19,34 @@ jobs:
       - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential make git perl wget xz-utils dpkg-dev fakeroot curl zip unzip
+          sudo apt-get install -y \
+            bash curl sudo \
+            build-essential \
+            make git perl \
+            wget xz-utils \
+            dpkg-dev fakeroot \
+            zip unzip
 
-      - name: Setup Theos and Official Toolchain
+      - name: Install Theos
         run: |
-          export THEOS=$HOME/theos
-          git clone --recursive https://github.com/theos/theos.git $THEOS
-          
-          # Sử dụng script chính thức của Theos để tự động cấu hình và tải toolchain tương thích cho Linux
-          yes | $THEOS/bin/theos-init || true
-          
-          # Cài đặt iOS SDK chính thức
-          mkdir -p $THEOS/sdks
-          git clone --depth 1 https://github.com/theos/sdks.git $THEOS/sdks/downloads
-          mv $THEOS/sdks/downloads/*.sdk $THEOS/sdks/
-          rm -rf $THEOS/sdks/downloads
+          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
 
-          # Xuất biến môi trường
-          echo "THEOS=$THEOS" >> $GITHUB_ENV
-          echo "PATH=$THEOS/bin:$PATH" >> $GITHUB_ENV
+          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
+          echo "$HOME/theos/bin" >> $GITHUB_PATH
+
+      - name: Verify Project
+        run: |
+          echo "Checking source files..."
+
+          test -f Makefile
+          test -f control
+          test -f Tweak.xm
+
+          echo "Checking Theos toolchain..."
+
+          test -x "$HOME/theos/toolchain/linux/iphone/bin/clang"
+
+          echo "Project and toolchain OK"
 
       - name: Build Tweak (.deb & .dylib)
         run: |
@@ -47,9 +56,9 @@ jobs:
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: THTM-Tweak-Build
+          name: CodaLocalize-Tweak-Build
           path: |
             packages/*.deb
-            .theos/obj/debug/*.dylib
+            .theos/obj/**/*.dylib
             .theos/obj/*.dylib
-          if-no-files-found: warn
+          if-no-files-found: error
