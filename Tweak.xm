@@ -3,6 +3,8 @@
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
 
+#pragma mark - Configuration
+
 static NSString * const THTMPrefsPath =
 @"/var/mobile/Library/Preferences/com.thtm.tweak.plist";
 
@@ -61,10 +63,12 @@ static void THTMLoadPreferences(void) {
     id language = prefs[@"TargetLanguage"];
 
     if ([language isKindOfClass:NSString.class] &&
-        [language length] > 0) {
+        language.length > 0) {
 
         gTargetLanguage = [language copy];
     }
+
+    THTMLog(@"Preferences loaded.");
 }
 
 #pragma mark - Text Validation
@@ -95,7 +99,7 @@ static NSString *THTMCacheKey(NSString *source) {
             source];
 }
 
-#pragma mark - Translation
+#pragma mark - Google Translation API
 
 static void THTMTranslateText(
     NSString *source,
@@ -128,7 +132,8 @@ static void THTMTranslateText(
      @"https://translation.googleapis.com/language/translate/v2"];
 
     components.queryItems = @[
-        [NSURLQueryItem queryItemWithName:@"key" value:gAPIKey]
+        [NSURLQueryItem queryItemWithName:@"key"
+                                    value:gAPIKey]
     ];
 
     NSURL *url = components.URL;
@@ -145,22 +150,37 @@ static void THTMTranslateText(
 
     request.HTTPMethod = @"POST";
 
-    request.HTTPBody =
-    [NSJSONSerialization dataWithJSONObject:@{
+    NSDictionary *body = @{
         @"q": source,
         @"target": gTargetLanguage,
         @"format": @"text"
-    } options:0 error:nil];
+    };
+
+    NSError *jsonError = nil;
+
+    request.HTTPBody =
+    [NSJSONSerialization dataWithJSONObject:body
+                                    options:0
+                                      error:&jsonError];
+
+    if (!request.HTTPBody || jsonError) {
+        THTMLog(@"JSON serialization failed: %@", jsonError);
+        completion(nil);
+        return;
+    }
 
     [request setValue:@"application/json"
    forHTTPHeaderField:@"Content-Type"];
 
-    [gSession dataTaskWithRequest:request
-                completionHandler:^(NSData *data,
-                                    NSURLResponse *response,
-                                    NSError *error) {
+    // FIX 1: Correct Objective-C message-send brackets.
+    [[gSession dataTaskWithRequest:request
+                 completionHandler:^(NSData *data,
+                                     NSURLResponse *response,
+                                     NSError *error) {
 
         if (error || !data.length) {
+
+            THTMLog(@"Network error: %@", error);
 
             dispatch_async(dispatch_get_main_queue(), ^{
                 completion(nil);
@@ -224,11 +244,13 @@ static void THTMTranslateText(
 
 #pragma mark - Translation State
 
+// FIX 2: Associated-object keys must be const void *.
+
 static BOOL THTMShouldTranslate(
     UIView *view,
     NSString *current,
-    NSString *translatedKey,
-    NSString *sourceKey
+    const void *translatedKey,
+    const void *sourceKey
 ) {
 
     if (!view || !THTMIsValidText(current)) {
@@ -262,7 +284,7 @@ static BOOL THTMShouldTranslate(
 static void THTMMarkTranslated(
     UIView *view,
     NSString *translated,
-    NSString *translatedKey
+    const void *translatedKey
 ) {
 
     if (!view || !translated.length) {
@@ -332,8 +354,8 @@ static void THTMTranslateButton(UIButton *button) {
 
         NSString *source = [button titleForState:state];
 
-        char *sourceKey = &THTMButtonSourceKeys[i];
-        char *translatedKey = &THTMButtonTranslatedKeys[i];
+        const void *sourceKey = &THTMButtonSourceKeys[i];
+        const void *translatedKey = &THTMButtonTranslatedKeys[i];
 
         if (!THTMShouldTranslate(
             button,
@@ -359,7 +381,8 @@ static void THTMTranslateButton(UIButton *button) {
                 return;
             }
 
-            [strongButton setTitle:translated forState:state];
+            [strongButton setTitle:translated
+                          forState:state];
 
             THTMMarkTranslated(
                 strongButton,
@@ -494,7 +517,7 @@ static void THTMScanView(UIView *view) {
     }
 }
 
-#pragma mark - Floating Button
+#pragma mark - Floating Button Controller
 
 @interface THTMController : NSObject
 
@@ -520,14 +543,16 @@ static void THTMScanView(UIView *view) {
 
     if (!gAPIKey.length) {
 
-        [sender setTitle:@"API?" forState:UIControlStateNormal];
+        [sender setTitle:@"API?"
+                forState:UIControlStateNormal];
 
         THTMLog(@"Missing Google API Key.");
 
         return;
     }
 
-    [sender setTitle:@"..." forState:UIControlStateNormal];
+    [sender setTitle:@"..."
+            forState:UIControlStateNormal];
 
     THTMScanView(window);
 
@@ -538,6 +563,7 @@ static void THTMScanView(UIView *view) {
         ^{
 
             if (sender.window) {
+
                 [sender setTitle:@"THTM"
                         forState:UIControlStateNormal];
             }
@@ -588,7 +614,7 @@ static void THTMScanView(UIView *view) {
 
 @end
 
-#pragma mark - Install Floating Button
+#pragma mark - Floating Button Installation
 
 static void THTMInstallButton(UIWindow *window) {
 
@@ -688,7 +714,6 @@ static void THTMInstallButton(UIWindow *window) {
 
         THTMLoadPreferences();
 
-        THTMLog(@"THTM initialized.");
-
+        THTMLog(@"THTM initialized successfully.");
     }
 }
