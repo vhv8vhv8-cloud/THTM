@@ -1,4 +1,27 @@
-    - name: Inject Google API Key into Preferences
+name: Build Theos Tweak
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+    - name: Tai ma nguon
+      uses: actions/checkout@v4
+
+    - name: Cai dat Theos
+      run: |
+        rm -rf /Users/runner/theos
+        git clone --recursive https://github.com/theos/theos.git /Users/runner/theos
+        git clone https://github.com/theos/sdks.git /Users/runner/theos/sdks
+        echo "THEOS=/Users/runner/theos" >> $GITHUB_ENV
+        echo "/Users/runner/theos/bin" >> $GITHUB_PATH
+
+    - name: Chen API Key
       run: |
         mkdir -p layout/var/mobile/Library/Preferences
         cat <<EOF > layout/var/mobile/Library/Preferences/com.thtm.tweak.plist
@@ -15,4 +38,13 @@
         </dict>
         </plist>
         EOF
-      shell: bash
+
+    - name: Dong goi file deb
+      run: |
+        make package VERBOSE=1
+
+    - name: Xuat file deb
+      uses: actions/upload-artifact@v4
+      with:
+        name: com.thtm.tweak_deb
+        path: packages/*.deb
