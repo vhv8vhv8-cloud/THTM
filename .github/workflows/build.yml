@@ -1,0 +1,108 @@
+name: Build Theos Tweak
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Prerequisites
+        run: |
+          set -e
+
+          sudo apt-get update
+
+          sudo apt-get install -y \
+            bash \
+            curl \
+            sudo \
+            git \
+            make \
+            perl \
+            zip \
+            unzip \
+            xz-utils \
+            dpkg-dev \
+            build-essential \
+            fakeroot \
+            rsync \
+            libxml2
+
+      - name: Install Official Theos
+        run: |
+          set -e
+
+          export THEOS="$HOME/theos"
+          export CI=1
+
+          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
+
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          echo "$HOME/theos/bin" >> "$GITHUB_PATH"
+
+      - name: Verify Theos Environment
+        run: |
+          set -e
+
+          echo "Checking Theos..."
+
+          test -d "$THEOS"
+          test -x "$THEOS/toolchain/linux/iphone/bin/clang"
+
+          echo "Checking SDK..."
+
+          find "$THEOS/sdks" \
+            -maxdepth 1 \
+            -name "*.sdk" \
+            -print -quit | grep -q .
+
+          echo "Checking Project..."
+
+          test -f Makefile
+          test -f control
+          test -f Tweak.xm
+          test -f THTM.plist
+
+          echo "All checks passed."
+
+      - name: Build Tweak
+        run: |
+          set -e
+
+          make clean
+          make package FINALPACKAGE=1
+
+      - name: Verify Build Output
+        run: |
+          set -e
+
+          echo "Checking packages..."
+
+          find packages -maxdepth 1 -name "*.deb" -print -quit | grep -q .
+
+          echo "Build successful."
+
+          ls -lh packages/
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: THTM-Tweak-Build
+          path: |
+            packages/*.deb
+            .theos/obj/**/*.dylib
+            .theos/obj/*.dylib
+          if-no-files-found: error
