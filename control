@@ -1,0 +1,9 @@
+Package: com.thtm.tweak
+Name: THTM
+Depends: mobilesubstrate, preferenceloader
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: Tweak dịch màn hình thời gian thực qua tiếng Việt bằng nút icon nổi.
+Maintainer: Developer
+Author: Developer
+Section: Tweaks
