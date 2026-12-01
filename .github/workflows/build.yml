@@ -17,7 +17,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Theos
-        uses: theos/action@v1
+        uses: nichohole/setup-theos@v4
 
       - name: Build Tweak (.deb & .dylib)
         run: |
