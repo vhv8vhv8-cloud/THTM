@@ -27,6 +27,7 @@ jobs:
           git clone --recursive https://github.com/theos/theos.git $THEOS
           
           # Tải và cài đặt toolchain Linux chuẩn cho Theos
+          mkdir -p $THEOS/toolchain/linux
           git clone --depth 1 https://github.com/theos/itheos-toolchain-linux.git $THEOS/toolchain/linux/iphone || true
           
           # Tải iOS SDK chính thức để biên dịch
