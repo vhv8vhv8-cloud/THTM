@@ -16,8 +16,25 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Theos
-        uses: nichohole/setup-theos@v4
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang ldid make git perl wgetxz-utils dpkg-dev
+
+      - name: Setup Theos Manually
+        run: |
+          export THEOS=$HOME/theos
+          git clone --recursive https://github.com/theos/theos.git $THEOS
+          
+          # Tải iOS SDK chính thức để biên dịch
+          sudo mkdir -p $THEOS/sdks
+          sudo git clone https://github.com/theos/sdks.git $THEOS/sdks/downloads
+          sudo mv $THEOS/sdks/downloads/*.sdk $THEOS/sdks/
+          sudo rm -rf $THEOS/sdks/downloads
+
+          # Thêm biến môi trường vào hệ thống GitHub Actions
+          echo "THEOS=$THEOS" >> $GITHUB_ENV
+          echo "PATH=$THEOS/bin:$PATH" >> $GITHUB_ENV
 
       - name: Build Tweak (.deb & .dylib)
         run: |
