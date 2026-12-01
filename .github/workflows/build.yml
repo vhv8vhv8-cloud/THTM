@@ -16,12 +16,10 @@ jobs:
     - name: Cai dat Theos
       run: |
         sudo rm -rf /opt/theos ~/.theos /Users/runner/theos
-        sudo mkdir -p /opt/theos
-        sudo chown -R $USER:staff /opt/theos
-        git clone --recursive https://github.com/theos/theos.git /opt/theos
-        git clone https://github.com/theos/sdks.git /opt/theos/sdks
-        echo "THEOS=/opt/theos" >> $GITHUB_ENV
-        echo "/opt/theos/bin" >> $GITHUB_PATH
+        git config --global http.version HTTP/1.1
+        bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
+        echo "THEOS=/Users/runner/theos" >> $GITHUB_ENV
+        echo "/Users/runner/theos/bin" >> $GITHUB_PATH
 
     - name: Chen API Key
       run: |
