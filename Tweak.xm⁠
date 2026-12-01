@@ -72,37 +72,14 @@ static void THTMTranslateText(NSString *source, void (^completion)(NSString *)) 
         NSString *translated = nil;
         NSHTTPURLResponse *httpResp = (NSHTTPURLResponse *)response;
         
-        if (error) {
-            THTMLog(@"Lỗi kết nối: %@", error.localizedDescription);
-            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil); });
-            return;
-        }
-        if (httpResp.statusCode != 200) {
-            THTMLog(@"API trả về mã lỗi: %ld", (long)httpResp.statusCode);
-            if (data) {
-                NSDictionary *errJson = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-                THTMLog(@"Chi tiết lỗi: %@", errJson);
-            }
-            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil); });
-            return;
-        }
-        if (!data.length) {
-            THTMLog(@"Không nhận được dữ liệu từ API");
+        if (error || httpResp.statusCode != 200 || !data.length) {
             dispatch_async(dispatch_get_main_queue(), ^{ completion(nil); });
             return;
         }
 
         NSDictionary *json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-        NSDictionary *errorDict = json[@"error"];
-        if (errorDict) {
-            THTMLog(@"Lỗi API: %@", errorDict[@"message"]);
-            dispatch_async(dispatch_get_main_queue(), ^{ completion(nil); });
-            return;
-        }
-        
         NSArray *translations = json[@"data"][@"translations"];
         if (!translations || translations.count == 0) {
-            THTMLog(@"Không có kết quả dịch");
             dispatch_async(dispatch_get_main_queue(), ^{ completion(nil); });
             return;
         }
@@ -127,6 +104,7 @@ static void THTMTranslateText(NSString *source, void (^completion)(NSString *)) 
 static void THTMScanView(UIView *view) {
     if (!view || view.tag == THTMButtonTag) return;
     
+    // 1. Quét UILabel
     if ([view isKindOfClass:UILabel.class]) {
         UILabel *label = (UILabel *)view;
         NSString *source = label.text;
@@ -143,6 +121,7 @@ static void THTMScanView(UIView *view) {
             }
         }
     }
+    // 2. Quét UIButton
     else if ([view isKindOfClass:UIButton.class]) {
         UIButton *button = (UIButton *)view;
         UIControlState states[] = { UIControlStateNormal, UIControlStateHighlighted, UIControlStateSelected };
@@ -159,18 +138,24 @@ static void THTMScanView(UIView *view) {
             }
         }
     }
+    // 3. Quét UITextField (Đã sửa để dịch cả text bên trong thay vì chỉ dịch placeholder)
     else if ([view isKindOfClass:UITextField.class]) {
         UITextField *field = (UITextField *)view;
-        NSString *source = field.placeholder;
+        NSString *source = field.text.length > 0 ? field.text : field.placeholder;
         if (THTMIsValidText(source)) {
             __weak UITextField *weakField = field;
             THTMTranslateText(source, ^(NSString *translated) {
                 UITextField *strongField = weakField;
                 if (!strongField || !translated.length) return;
-                strongField.placeholder = translated;
+                if (strongField.text.length > 0) {
+                    strongField.text = translated;
+                } else {
+                    strongField.placeholder = translated;
+                }
             });
         }
     }
+    // 4. Quét UITextView
     else if ([view isKindOfClass:UITextView.class]) {
         UITextView *tv = (UITextView *)view;
         if (!tv.isEditable && THTMIsValidText(tv.text)) {
@@ -183,6 +168,7 @@ static void THTMScanView(UIView *view) {
         }
     }
     
+    // Đệ quy quét các view con
     for (UIView *child in [view.subviews copy]) {
         THTMScanView(child);
     }
