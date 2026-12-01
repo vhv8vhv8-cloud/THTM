@@ -26,10 +26,15 @@ jobs:
           export THEOS=$HOME/theos
           git clone --recursive https://github.com/theos/theos.git $THEOS
           
-          # Tải và cài đặt toolchain Linux chuẩn cho Theos
-          mkdir -p $THEOS/toolchain/linux
-          git clone --depth 1 https://github.com/theos/itheos-toolchain-linux.git $THEOS/toolchain/linux/iphone || true
-          
+          # Tải toolchain Linux chuẩn cho Theos
+          curl -sLO https://github.com/theos/itheos-toolchain-linux/releases/download/v1.0/linux-arm64-clang.tar.gz || true
+          if [ -f "linux-arm64-clang.tar.gz" ]; then
+            mkdir -p $THEOS/toolchain/linux/iphone
+            tar -xzf linux-arm64-clang.tar.gz -C $THEOS/toolchain/linux/iphone
+          else
+            git clone --depth 1 https://github.com/theos/itheos-toolchain-linux.git $THEOS/toolchain/linux/iphone || true
+          fi
+
           # Tải iOS SDK chính thức để biên dịch
           mkdir -p $THEOS/sdks
           git clone --depth 1 https://github.com/theos/sdks.git $THEOS/sdks/downloads
