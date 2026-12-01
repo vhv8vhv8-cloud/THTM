@@ -2,49 +2,37 @@ name: Build Theos Tweak
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
-    - name: Tai ma nguon
-      uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-    - name: Cai dat Theos
-      run: |
-        sudo rm -rf /opt/theos ~/.theos /Users/runner/theos
-        git config --global http.version HTTP/1.1
-        bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
-        echo "THEOS=/Users/runner/theos" >> $GITHUB_ENV
-        echo "/Users/runner/theos/bin" >> $GITHUB_PATH
+      - name: Setup Theos
+        uses: Cykey/setup-theos@v2
+        with:
+          # Tự động tải sẵn iOS SDK mới nhất và toolchain chuẩn
+          sdk-version: '14.5'
 
-    - name: Chen API Key
-      run: |
-        mkdir -p layout/var/mobile/Library/Preferences
-        cat <<EOF > layout/var/mobile/Library/Preferences/com.thtm.tweak.plist
-        <?xml version="1.0" encoding="UTF-8"?>
-        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-        <plist version="1.0">
-        <dict>
-            <key>Enabled</key>
-            <true/>
-            <key>GoogleAPIKey</key>
-            <string>${{ secrets.GOOGLE_API_KEY }}</string>
-            <key>TargetLanguage</key>
-            <string>vi</string>
-        </dict>
-        </plist>
-        EOF
+      - name: Build Tweak (.deb & .dylib)
+        run: |
+          make clean
+          make package FINALPACKAGE=1
 
-    - name: Dong goi file deb
-      run: |
-        make package VERBOSE=1
-
-    - name: Xuat file deb
-      uses: actions/upload-artifact@v4
-      with:
-        name: com.thtm.tweak_deb
-        path: packages/*.deb
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: THTM-Tweak-Build
+          path: |
+            packages/*.deb
+            .theos/obj/debug/*.dylib
+            .theos/obj/*.dylib
+          if-no-files-found: warn
