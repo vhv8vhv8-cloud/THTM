@@ -21,14 +21,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential clang make git perl wget xz-utils dpkg-dev fakeroot curl zip unzip
 
-      - name: Setup Theos Manually & Toolchain
+      - name: Setup Theos & Toolchain Manually
         run: |
           export THEOS=$HOME/theos
           git clone --recursive https://github.com/theos/theos.git $THEOS
           
-          # Tải toolchain Linux cho Theos (Khắc phục triệt để lỗi thiếu clang)
-          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos-unstub)" || true
-
+          # Tải và cài đặt toolchain Linux chuẩn cho Theos
+          git clone --depth 1 https://github.com/theos/itheos-toolchain-linux.git $THEOS/toolchain/linux/iphone || true
+          
           # Tải iOS SDK chính thức để biên dịch
           mkdir -p $THEOS/sdks
           git clone --depth 1 https://github.com/theos/sdks.git $THEOS/sdks/downloads
