@@ -1,0 +1,33 @@
+name: Build Theos Tweak
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v4
+
+    - name: Setup Theos
+      run: |
+        sudo mkdir -p /opt/theos
+        sudo chown -R $USER:$GROUP /opt/theos
+        git clone --recursive https://github.com/theos/theos.git /opt/theos
+        git clone https://github.com/theos/sdks.git /opt/theos/sdks
+        echo "THEOS=/opt/theos" >> $GITHUB_ENV
+        echo "/opt/theos/bin" >> $GITHUB_PATH
+
+    - name: Build Package
+      run: |
+        make package VERBOSE=1
+
+    - name: Upload Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: com.thtm.tweak_deb
+        path: packages/*.deb
